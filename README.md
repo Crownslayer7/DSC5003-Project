@@ -112,5 +112,5 @@ python -m unittest discover -s tests -v
 
 ## 链接
 
-- 代码仓库：https://github.com/<your-username>/DSC5003-Project （提交前替换用户名）
+- 代码仓库：https://github.com/Crownslayer7/DSC5003-Project
 - 演示视频：（提交前填网盘链接）
