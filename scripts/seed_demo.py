@@ -120,8 +120,8 @@ def seed(conn):
     # 12-04: two completed plus three live states for the demo
     make_order(conn, "2026-12-04", "S1002", "E", "M2001", [("D11", 1), ("D12", 1)], "10:50")
     make_order(conn, "2026-12-04", "S1004", "N", "M2002", [("D21", 1)], "11:00", courier="C3009")
-    make_order(conn, "2026-12-04", "S1005", "E", "M2003", [("D01", 1)], "11:40", stop_at="PAID")
-    make_order(conn, "2026-12-04", "S1003", "W", "M2003", [("D02", 2), ("D03", 1)], "11:50", stop_at="ACCEPTED")
+    make_order(conn, "2026-12-04", "S1005", "E", "M2003", [("D01", 1)], "12:07", stop_at="PAID")
+    make_order(conn, "2026-12-04", "S1003", "W", "M2003", [("D02", 2), ("D03", 1)], "12:05", stop_at="ACCEPTED")
     make_order(conn, "2026-12-04", "S1002", "E", "M2003", [("D03", 1)], "11:55", stop_at="PICKED_UP")
     return conn
 

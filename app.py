@@ -4,7 +4,7 @@ Run:  streamlit run app.py
 Four roles: student, merchant, courier, admin. All writes go through core.service,
 so the business rules are the same as in the tests.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pandas as pd
 import streamlit as st
@@ -12,7 +12,7 @@ import streamlit as st
 from core import db, service
 
 DEMO_DATE = "2026-12-04"
-DEMO_NOW = f"{DEMO_DATE} 12:00:00"
+DEMO_NOW = f"{DEMO_DATE} 12:10:00"
 
 st.set_page_config(page_title="校园跨校区餐饮与配送", page_icon="🍱", layout="wide")
 
@@ -22,6 +22,17 @@ conn = st.session_state.conn
 
 if "cart" not in st.session_state:
     st.session_state.cart = {}
+
+if "clock" not in st.session_state:
+    st.session_state.clock = DEMO_NOW
+
+
+def act_time(ref=None, minutes=1):
+    """Action time: demo clock, but never earlier than the previous step + 1 minute."""
+    base = datetime.strptime(st.session_state.clock, service.FMT)
+    if ref:
+        base = max(base, datetime.strptime(ref, service.FMT) + timedelta(minutes=minutes))
+    return base.strftime(service.FMT)
 
 
 def q(sql, args=()):
@@ -54,7 +65,7 @@ def couriers():
 
 
 st.sidebar.title("🍱 跨校区餐饮与配送")
-st.sidebar.caption(f"演示数据 {DEMO_DATE} · SQLite")
+st.sidebar.caption(f"演示数据 {DEMO_DATE} · SQLite · 当前演示时间 {st.session_state.clock[11:16]}")
 role = st.sidebar.radio("切换身份", ["学生", "商家", "配送员", "管理员"], horizontal=False)
 
 st.sidebar.markdown("---")
@@ -142,7 +153,9 @@ if role == "学生":
         b1, b2, b3 = st.columns(3)
         if o["status"] == "CREATED" and b1.button("模拟支付", key="pay"):
             try:
-                service.pay_order(conn, oid, sid, now=DEMO_NOW)
+                now = act_time(o["created_at"])
+                service.pay_order(conn, oid, sid, now=now)
+                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -154,7 +167,9 @@ if role == "学生":
                 st.error(str(e))
         if o["status"] == "DELIVERED" and b3.button("确认收货", key="done"):
             try:
-                service.complete_order(conn, oid, now=DEMO_NOW)
+                now = act_time(d[0]["delivered_at"])
+                service.complete_order(conn, oid, now=now)
+                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -182,7 +197,9 @@ elif role == "商家":
         c1.write(f"{o['order_id']} · 学生 {o['student_id']} · 支付于 {o['paid_at']}")
         if c2.button("接单", key=f"acc_{o['order_id']}"):
             try:
-                service.accept_order(conn, o["order_id"], mgr_id, now=DEMO_NOW)
+                now = act_time(o["paid_at"])
+                service.accept_order(conn, o["order_id"], mgr_id, now=now)
+                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -200,7 +217,8 @@ elif role == "配送员":
     cid = pick.split()[0]
     st.header(f"配送端：{cid}")
 
-    pool = q("""SELECT o.order_id, o.merchant_id, o.order_campus_id, d.courier_id
+    pool = q("""SELECT o.order_id, o.merchant_id, o.order_campus_id, o.accepted_at,
+                       d.courier_id, d.assigned_at AS assigned_ref
                 FROM orders o JOIN delivery d ON d.order_id=o.order_id
                 WHERE o.status='ACCEPTED' ORDER BY o.order_id""")
     st.subheader("待分配 / 待取餐")
@@ -211,14 +229,18 @@ elif role == "配送员":
         if t["courier_id"] == cid:
             if c2.button("取餐", key=f"pick_{t['order_id']}"):
                 try:
-                    service.pickup_order(conn, t["order_id"], cid, now=DEMO_NOW)
+                    now = act_time(t["accepted_at"])
+                    service.pickup_order(conn, t["order_id"], cid, now=now)
+                    st.session_state.clock = now
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
         else:
             if c2.button("分配给我", key=f"assign_{t['order_id']}"):
                 try:
-                    service.assign_courier(conn, t["order_id"], cid, now=DEMO_NOW)
+                    now = act_time(t["assigned_ref"])
+                    service.assign_courier(conn, t["order_id"], cid, now=now)
+                    st.session_state.clock = now
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
@@ -232,7 +254,9 @@ elif role == "配送员":
         c1.write(f"{o['order_id']} → {o['order_campus_id']} · 承诺 {o['promised_delivery_at']}")
         if c2.button("送达", key=f"del_{o['order_id']}"):
             try:
-                service.deliver_order(conn, o["order_id"], cid, now=DEMO_NOW)
+                now = act_time(o["picked_up_at"])
+                service.deliver_order(conn, o["order_id"], cid, now=now)
+                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
