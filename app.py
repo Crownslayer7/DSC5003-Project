@@ -4,6 +4,7 @@ Run:  streamlit run app.py
 Four roles: student, merchant, courier, admin. All writes go through core.service,
 so the business rules are the same as in the tests.
 """
+import time
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -12,7 +13,7 @@ import streamlit as st
 from core import db, service
 
 DEMO_DATE = "2026-12-04"
-DEMO_NOW = f"{DEMO_DATE} 12:10:00"
+DEMO_START = f"{DEMO_DATE} 12:10:00"
 
 st.set_page_config(page_title="校园跨校区餐饮与配送", page_icon="🍱", layout="wide")
 
@@ -23,13 +24,22 @@ conn = st.session_state.conn
 if "cart" not in st.session_state:
     st.session_state.cart = {}
 
-if "clock" not in st.session_state:
-    st.session_state.clock = DEMO_NOW
+if "base_wall" not in st.session_state:
+    st.session_state.base_wall = time.time()
+    st.session_state.base_time = DEMO_START
+    st.session_state.speed = 5
+
+
+def current_demo_time():
+    """Demo clock = start time + real elapsed seconds x speed."""
+    elapsed = (time.time() - st.session_state.base_wall) * st.session_state.speed
+    return (datetime.strptime(st.session_state.base_time, service.FMT)
+            + timedelta(seconds=elapsed)).strftime(service.FMT)
 
 
 def act_time(ref=None, minutes=1):
-    """Action time: demo clock, but never earlier than the previous step + 1 minute."""
-    base = datetime.strptime(st.session_state.clock, service.FMT)
+    """Action time: current demo time, but never earlier than the previous step + 1 minute."""
+    base = datetime.strptime(current_demo_time(), service.FMT)
     if ref:
         base = max(base, datetime.strptime(ref, service.FMT) + timedelta(minutes=minutes))
     return base.strftime(service.FMT)
@@ -65,7 +75,23 @@ def couriers():
 
 
 st.sidebar.title("🍱 跨校区餐饮与配送")
-st.sidebar.caption(f"演示数据 {DEMO_DATE} · SQLite · 当前演示时间 {st.session_state.clock[11:16]}")
+speed = st.sidebar.select_slider("演示倍速", options=[1, 5, 10, 60], value=st.session_state.speed)
+if speed != st.session_state.speed:
+    st.session_state.base_time = current_demo_time()
+    st.session_state.base_wall = time.time()
+    st.session_state.speed = speed
+
+
+@st.fragment(run_every=2)
+def demo_ticker():
+    n = service.auto_timeouts(conn, now=current_demo_time())
+    st.sidebar.caption(f"演示时间 {current_demo_time()[11:19]} · {st.session_state.speed}x"
+                       + (f" · 自动取消 {n} 单" if n else ""))
+    if n:
+        st.rerun(scope="app")
+
+
+demo_ticker()
 role = st.sidebar.radio("切换身份", ["学生", "商家", "配送员", "管理员"], horizontal=False)
 
 st.sidebar.markdown("---")
@@ -118,7 +144,7 @@ if role == "学生":
         if st.button("提交订单（锁库存）", type="primary"):
             try:
                 oid = service.place_order(conn, sid, mid, campus_id, addr,
-                                          [(k, v) for k, v in st.session_state.cart.items()], now=DEMO_NOW)
+                                          [(k, v) for k, v in st.session_state.cart.items()], now=current_demo_time())
                 st.session_state.cart = {}
                 st.success(f"下单成功：{oid}")
                 st.rerun()
@@ -155,13 +181,12 @@ if role == "学生":
             try:
                 now = act_time(o["created_at"])
                 service.pay_order(conn, oid, sid, now=now)
-                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
         if o["status"] in ("CREATED", "PAID") and b2.button("取消订单", key="cancel"):
             try:
-                service.cancel_order(conn, oid, "STUDENT", actor_id=sid, now=DEMO_NOW)
+                service.cancel_order(conn, oid, "STUDENT", actor_id=sid, now=current_demo_time())
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -169,7 +194,6 @@ if role == "学生":
             try:
                 now = act_time(d[0]["delivered_at"])
                 service.complete_order(conn, oid, now=now)
-                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -184,7 +208,7 @@ elif role == "商家":
     st.header(f"商家端：{row['merchant_name']}（{row['campus_id']} 校区）")
 
     if st.button("运行超时检查（未支付 15 分钟 / 未接单 10 分钟）"):
-        n = service.auto_timeouts(conn, now=DEMO_NOW)
+        n = service.auto_timeouts(conn, now=current_demo_time())
         st.info(f"本轮自动取消 {n} 单。")
 
     paid = q("""SELECT order_id, student_id, created_at, paid_at FROM orders
@@ -199,7 +223,6 @@ elif role == "商家":
             try:
                 now = act_time(o["paid_at"])
                 service.accept_order(conn, o["order_id"], mgr_id, now=now)
-                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -231,7 +254,6 @@ elif role == "配送员":
                 try:
                     now = act_time(t["accepted_at"])
                     service.pickup_order(conn, t["order_id"], cid, now=now)
-                    st.session_state.clock = now
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
@@ -240,7 +262,6 @@ elif role == "配送员":
                 try:
                     now = act_time(t["assigned_ref"])
                     service.assign_courier(conn, t["order_id"], cid, now=now)
-                    st.session_state.clock = now
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
@@ -256,7 +277,6 @@ elif role == "配送员":
             try:
                 now = act_time(o["picked_up_at"])
                 service.deliver_order(conn, o["order_id"], cid, now=now)
-                st.session_state.clock = now
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
