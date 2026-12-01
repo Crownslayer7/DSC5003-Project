@@ -1,0 +1,10 @@
+# database files and local artifacts
+data/*.db
+data/*.db-journal
+*.pyc
+__pycache__/
+.venv/
+venv/
+.DS_Store
+_shot.png
+.pytest_cache/
