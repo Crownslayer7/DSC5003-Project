@@ -93,6 +93,14 @@ python -m unittest discover -s tests -v
 
 覆盖：下单扣库存、取消回补、取餐后禁止取消、承诺时间与延误判定、统计只含完成订单。
 
+## 常见问题
+
+- **第一次运行提示 Email:** 直接回车跳过，不需要填邮箱。
+- **端口 8501 被占用**：streamlit run app.py --server.port 8502。
+- **python 命令打不开（Windows 应用商店）**：用 py -3 代替 python，或安装 python.org 版本时勾选 Add to PATH。
+- **没有数据 / 页面空白**：先运行 python scripts/init_db.py 生成 data/canteen.db（该文件不在仓库里）。
+- **重新开始演示**：再运行一次 python scripts/init_db.py 会重置为初始 17 笔订单。
+
 ## 已知限制
 
 - 单机 SQLite，无并发压力测试；真实部署需换 PostgreSQL/MySQL 并加连接池。
