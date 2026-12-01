@@ -21,7 +21,7 @@ A small full-stack demo built around a relational database (SQLite). Students or
 ## 目录结构
 
 ```
-smartcity-canteen/
+DSC5003-Project/
 ├── app.py                  # Streamlit 页面（四个角色）
 ├── core/
 │   ├── db.py               # 连接与初始化
@@ -112,5 +112,5 @@ python -m unittest discover -s tests -v
 
 ## 链接
 
-- 代码仓库：（提交前填 GitHub 地址）
+- 代码仓库：https://github.com/<your-username>/DSC5003-Project （提交前替换用户名）
 - 演示视频：（提交前填网盘链接）
