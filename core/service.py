@@ -274,7 +274,7 @@ def auto_timeouts(conn, now=None):
     return cancelled
 
 
-def stats(conn, campus_id=None, day=None):
+def stats(conn, campus_id=None, day=None, meal=None):
     base = "FROM orders o LEFT JOIN delivery d ON d.order_id = o.order_id"
     where = ["o.status = 'COMPLETED'"]
     args = []
@@ -284,6 +284,13 @@ def stats(conn, campus_id=None, day=None):
     if day:
         where.append("substr(o.created_at, 1, 10) = ?")
         args.append(day)
+    if meal and meal != "全部":
+        meal_expr = ("CASE WHEN time(o.created_at)>='06:00:00' AND time(o.created_at)<'10:00:00' THEN '早餐' "
+                     "WHEN time(o.created_at)>='10:00:00' AND time(o.created_at)<'14:00:00' THEN '午餐' "
+                     "WHEN time(o.created_at)>='17:00:00' AND time(o.created_at)<'21:00:00' THEN '晚餐' "
+                     "ELSE '其他' END")
+        where.append(f"({meal_expr}) = ?")
+        args.append(meal)
     w = " AND ".join(where)
     orders = conn.execute(f"SELECT COUNT(*) AS n {base} WHERE {w}", args).fetchone()["n"]
     items = conn.execute(
