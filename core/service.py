@@ -250,12 +250,14 @@ def complete_order(conn, order_id, now=None):
     conn.commit()
 
 
-def auto_timeouts(conn, now=None):
+def auto_timeouts(conn, now=None, created_since=None):
     """Cancel unpaid orders older than 15 min and PAID orders not accepted within 10 min."""
     ts = now_str(now)
     cur = _dt(ts)
     cancelled = 0
-    rows = conn.execute("SELECT * FROM orders WHERE status = 'CREATED'").fetchall()
+    cond = " AND created_at >= ?" if created_since else ""
+    args = (created_since,) if created_since else ()
+    rows = conn.execute("SELECT * FROM orders WHERE status = 'CREATED'" + cond, args).fetchall()
     for o in rows:
         if cur - _dt(o["created_at"]) > timedelta(minutes=UNPAID_WINDOW_MIN):
             try:
@@ -263,7 +265,7 @@ def auto_timeouts(conn, now=None):
                 cancelled += 1
             except ValueError:
                 pass
-    rows = conn.execute("SELECT * FROM orders WHERE status = 'PAID'").fetchall()
+    rows = conn.execute("SELECT * FROM orders WHERE status = 'PAID'" + cond, args).fetchall()
     for o in rows:
         if o["paid_at"] and cur - _dt(o["paid_at"]) > timedelta(minutes=ACCEPT_WINDOW_MIN):
             try:

@@ -102,6 +102,24 @@ class CanteenRulesTest(unittest.TestCase):
         avail = self.conn.execute("SELECT available FROM daily_stock WHERE dish_id='D01' AND stock_date='2026-12-05'").fetchone()[0]
         self.assertEqual(avail, 5)
 
+    def test_pay_does_not_change_stock(self):
+        oid = service.place_order(self.conn, "S1001", "M2003", "E", "东校区",
+                                  [("D01", 1)], now="2026-12-05 11:00:00")
+        before = self.conn.execute("SELECT available FROM daily_stock WHERE dish_id='D01' AND stock_date='2026-12-05'").fetchone()[0]
+        service.pay_order(self.conn, oid, "S1001", now="2026-12-05 11:01:00")
+        after = self.conn.execute("SELECT available FROM daily_stock WHERE dish_id='D01' AND stock_date='2026-12-05'").fetchone()[0]
+        self.assertEqual(before, after)
+
+    def test_timeout_scope_skips_older_orders(self):
+        old = service.place_order(self.conn, "S1001", "M2003", "E", "东校区",
+                                  [("D01", 1)], now="2026-12-05 10:00:00")
+        service.pay_order(self.conn, old, "S1001", now="2026-12-05 10:01:00")
+        service.auto_timeouts(self.conn, now="2026-12-05 12:00:00",
+                              created_since="2026-12-05 11:00:00")
+        self.assertEqual(self.conn.execute("SELECT status FROM orders WHERE order_id=?", (old,)).fetchone()[0],
+                         "PAID")
+
+
 
 if __name__ == "__main__":
     unittest.main()

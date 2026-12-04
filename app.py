@@ -84,7 +84,7 @@ if speed != st.session_state.speed:
 
 @st.fragment(run_every=2)
 def demo_ticker():
-    n = service.auto_timeouts(conn, now=current_demo_time())
+    n = service.auto_timeouts(conn, now=current_demo_time(), created_since=DEMO_START)
     st.sidebar.caption(f"演示时间 {current_demo_time()[11:19]} · {st.session_state.speed}x"
                        + (f" · 自动取消 {n} 单" if n else ""))
     if n:
@@ -226,7 +226,7 @@ elif role == "商家":
     st.header(f"商家端：{row['merchant_name']}（{row['campus_id']} 校区）")
 
     if st.button("运行超时检查（未支付 15 分钟 / 未接单 10 分钟）"):
-        n = service.auto_timeouts(conn, now=current_demo_time())
+        n = service.auto_timeouts(conn, now=current_demo_time(), created_since=DEMO_START)
         st.info(f"本轮自动取消 {n} 单。")
 
     paid = q("""SELECT order_id, student_id, created_at, paid_at FROM orders
