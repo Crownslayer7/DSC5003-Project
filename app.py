@@ -302,11 +302,13 @@ elif role == "配送员":
 # ---------------------------------------------------------------- admin
 else:
     st.header("管理端：统计与查询")
-    c1, c2 = st.columns(2)
+    c1, c2, c3 = st.columns(3)
     camp = c1.selectbox("校区", ["全部"] + [f"{c['campus_id']} {c['name']}" for c in campuses()])
     meal = c2.selectbox("餐段", ["全部", "早餐", "午餐", "晚餐", "其他"])
+    dates = [r[0] for r in q("SELECT DISTINCT substr(created_at,1,10) d FROM orders ORDER BY d DESC")]
+    day = c3.selectbox("日期", ["全部日期"] + dates)
     campus_id = None if camp == "全部" else camp.split()[0]
-    s = service.stats(conn, campus_id=campus_id, day=DEMO_DATE, meal=meal)
+    s = service.stats(conn, campus_id=campus_id, day=None if day == "全部日期" else day, meal=meal)
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("完成订单", s["orders"])
     c2.metric("菜品份数", s["items"])

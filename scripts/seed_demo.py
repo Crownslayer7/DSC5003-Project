@@ -65,7 +65,7 @@ def ensure_base(conn):
 
 
 def make_order(conn, day, student, campus, merchant, cart, start="11:30",
-               stop_at="COMPLETED", cancel=None, deliver_min=30, courier="C3007"):
+               stop_at="COMPLETED", cancel=None, deliver_min=13, courier="C3007"):
     """Create one order through the service layer, stopping at a requested state."""
     hh, mm = map(int, start.split(":"))
     t = datetime(2026, 12, int(day[-2:]), hh, mm)
@@ -105,16 +105,16 @@ def seed(conn):
     ensure_base(conn)
     # 12-01: three completed, one late
     make_order(conn, "2026-12-01", "S1002", "E", "M2001", [("D11", 1), ("D12", 1)], "11:20")
-    make_order(conn, "2026-12-01", "S1003", "W", "M2003", [("D01", 1), ("D02", 1)], "11:40", deliver_min=45)
+    make_order(conn, "2026-12-01", "S1003", "W", "M2003", [("D01", 1), ("D02", 1)], "11:40", deliver_min=18)
     make_order(conn, "2026-12-01", "S1004", "N", "M2002", [("D21", 1)], "12:05", courier="C3009")
     # 12-02: four completed, one late, one cancelled after payment
     make_order(conn, "2026-12-02", "S1005", "E", "M2001", [("D11", 2)], "11:10")
-    make_order(conn, "2026-12-02", "S1002", "E", "M2003", [("D03", 2)], "12:30", deliver_min=40, courier="C3008")
+    make_order(conn, "2026-12-02", "S1002", "E", "M2003", [("D03", 2)], "12:30", deliver_min=20, courier="C3008")
     make_order(conn, "2026-12-02", "S1004", "N", "M2002", [("D21", 1), ("D22", 1)], "13:00", courier="C3009")
     make_order(conn, "2026-12-02", "S1003", "W", "M2003", [("D01", 1)], "17:30", cancel="PAID")
     # 12-03: three completed, one late, one cancelled after acceptance
     make_order(conn, "2026-12-03", "S1002", "E", "M2001", [("D12", 2)], "11:15")
-    make_order(conn, "2026-12-03", "S1005", "E", "M2003", [("D02", 3)], "12:00", deliver_min=50, courier="C3008")
+    make_order(conn, "2026-12-03", "S1005", "E", "M2003", [("D02", 3)], "12:00", deliver_min=25, courier="C3008")
     make_order(conn, "2026-12-03", "S1004", "N", "M2002", [("D21", 2)], "18:10", courier="C3009")
     make_order(conn, "2026-12-03", "S1003", "W", "M2003", [("D03", 1)], "18:40", cancel="ACCEPTED")
     # 12-04: two completed plus three live states for the demo
