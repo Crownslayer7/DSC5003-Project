@@ -146,7 +146,7 @@ if role == "学生":
                 oid = service.place_order(conn, sid, mid, campus_id, addr,
                                           [(k, v) for k, v in st.session_state.cart.items()], now=current_demo_time())
                 st.session_state.cart = {}
-                st.success(f"下单成功：{oid}")
+                st.session_state.last_order = oid
                 st.rerun()
             except ValueError as e:
                 st.error(str(e))
@@ -157,12 +157,30 @@ if role == "学生":
     st.subheader("我的订单")
     mine = q("""SELECT o.order_id, o.status, o.created_at, o.merchant_id, o.order_campus_id,
                        o.delivery_fee_cents + o.packaging_fee_cents AS fees
-                FROM orders o WHERE o.student_id=? ORDER BY o.created_at DESC LIMIT 12""", (sid,))
+                FROM orders o WHERE o.student_id=? ORDER BY o.created_at DESC, o.order_id DESC LIMIT 12""", (sid,))
     if not mine:
         st.caption("还没有订单。")
     else:
+        last = st.session_state.get("last_order")
+        if last:
+            lo = q("SELECT status, created_at FROM orders WHERE order_id=?", (last,))
+            if lo:
+                st.info(f"最近下单 {last} · 当前状态 {lo[0]['status']}")
+                if lo[0]["status"] == "CREATED":
+                    if st.button("立即支付这笔订单", type="primary", key="pay_last"):
+                        try:
+                            service.pay_order(conn, last, sid, now=act_time(lo[0]["created_at"]))
+                            st.rerun()
+                        except ValueError as e:
+                            st.error(str(e))
         opts = [f"{o['order_id']} · {o['status']}" for o in mine]
-        sel = st.selectbox("选择订单", opts)
+        default_idx = 0
+        if last:
+            for i, opt in enumerate(opts):
+                if opt.startswith(last + " · "):
+                    default_idx = i
+                    break
+        sel = st.selectbox("选择订单", opts, index=default_idx)
         oid = sel.split(" · ")[0]
         o = q("SELECT * FROM orders WHERE order_id=?", (oid,))[0]
         d = q("SELECT * FROM delivery WHERE order_id=?", (oid,))
