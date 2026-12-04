@@ -83,6 +83,25 @@ class CanteenRulesTest(unittest.TestCase):
         service.complete_order(self.conn, oid, now="2026-12-05 11:36:00")
         self.assertEqual(service.stats(self.conn)["orders"], s0["orders"] + 1)
 
+    def test_unpaid_timeout_cancels(self):
+        oid = service.place_order(self.conn, "S1001", "M2003", "E", "东校区",
+                                 [("D01", 1)], now="2026-12-05 11:00:00")
+        service.auto_timeouts(self.conn, now="2026-12-05 11:16:00")
+        self.assertEqual(self.conn.execute("SELECT status FROM orders WHERE order_id=?", (oid,)).fetchone()[0],
+                         "CANCELLED")
+        avail = self.conn.execute("SELECT available FROM daily_stock WHERE dish_id='D01' AND stock_date='2026-12-05'").fetchone()[0]
+        self.assertEqual(avail, 5)
+
+    def test_unaccepted_timeout_cancels(self):
+        oid = service.place_order(self.conn, "S1001", "M2003", "E", "东校区",
+                                 [("D01", 1)], now="2026-12-05 11:00:00")
+        service.pay_order(self.conn, oid, "S1001", now="2026-12-05 11:01:00")
+        service.auto_timeouts(self.conn, now="2026-12-05 11:12:00")
+        self.assertEqual(self.conn.execute("SELECT status FROM orders WHERE order_id=?", (oid,)).fetchone()[0],
+                         "CANCELLED")
+        avail = self.conn.execute("SELECT available FROM daily_stock WHERE dish_id='D01' AND stock_date='2026-12-05'").fetchone()[0]
+        self.assertEqual(avail, 5)
+
 
 if __name__ == "__main__":
     unittest.main()
